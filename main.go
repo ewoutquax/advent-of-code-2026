@@ -1,16 +1,15 @@
 package main
 
 import (
-	_ "aoc-2026/day01-dusty-shed"
-	"path"
-
-	"aoc-2026/pkg/runner"
-	"path/filepath"
-
 	"fmt"
 	"os"
+	"path"
+	"path/filepath"
 	"slices"
 	"strings"
+
+	_ "github.com/ewoutquax/advent-of-code-2026/day01-dusty-shed"
+	"github.com/ewoutquax/advent-of-code-2026/pkg/runner"
 )
 
 func main() {

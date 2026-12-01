@@ -1,11 +1,12 @@
 package day01dustyshed
 
 import (
-	"aoc-2026/pkg/runner"
-	"aoc-2026/pkg/utils"
 	"fmt"
 	"slices"
 	"strconv"
+
+	"github.com/ewoutquax/advent-of-code-2026/pkg/runner"
+	"github.com/ewoutquax/advent-of-code-2026/pkg/utils"
 )
 
 type occurenceId struct {

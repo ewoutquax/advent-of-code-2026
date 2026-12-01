@@ -1,4 +1,4 @@
-module aoc-2026
+module github.com/ewoutquax/advent-of-code-2026
 
 go 1.27.4
 

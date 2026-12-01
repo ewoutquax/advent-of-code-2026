@@ -1,11 +1,11 @@
 package day01dustyshed_test
 
 import (
-	. "aoc-2026/day01-dusty-shed"
 	"fmt"
 
 	"testing"
 
+	. "github.com/ewoutquax/advent-of-code-2026/day01-dusty-shed"
 	"github.com/stretchr/testify/assert"
 )
 
