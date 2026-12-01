@@ -20,6 +20,26 @@ func init() {
 }
 
 func LeastCommonIds(ids []string) []string {
+	occurenceIds := idsByFrequency(ids)
+
+	return []string{
+		occurenceIds[0].Id,
+		occurenceIds[1].Id,
+		occurenceIds[2].Id,
+	}
+}
+
+func MostCommonIds(ids []string) []string {
+	occurenceIds := idsByFrequency(ids)
+
+	return []string{
+		occurenceIds[len(occurenceIds)-1].Id,
+		occurenceIds[len(occurenceIds)-2].Id,
+		occurenceIds[len(occurenceIds)-3].Id,
+	}
+}
+
+func idsByFrequency(ids []string) []occurenceId {
 	var occurences map[string]int = make(map[string]int, len(ids))
 
 	for _, id := range ids {
@@ -41,40 +61,7 @@ func LeastCommonIds(ids []string) []string {
 
 	slices.SortFunc(occurenceIds, func(i, j occurenceId) int { return i.Occurence - j.Occurence })
 
-	return []string{
-		occurenceIds[0].Id,
-		occurenceIds[1].Id,
-		occurenceIds[2].Id,
-	}
-}
-
-func MostCommonIds(ids []string) []string {
-	var occurences map[string]int = make(map[string]int, len(ids))
-
-	for _, id := range ids {
-		if count, ok := occurences[id]; ok {
-			occurences[id] = count + 1
-		} else {
-			occurences[id] = 1
-		}
-	}
-
-	var occurenceIds []occurenceId = make([]occurenceId, 0, len(occurences))
-
-	for id, count := range occurences {
-		occurenceIds = append(occurenceIds, occurenceId{
-			Occurence: count,
-			Id:        id,
-		})
-	}
-
-	slices.SortFunc(occurenceIds, func(i, j occurenceId) int { return j.Occurence - i.Occurence })
-
-	return []string{
-		occurenceIds[0].Id,
-		occurenceIds[1].Id,
-		occurenceIds[2].Id,
-	}
+	return occurenceIds
 }
 
 func Product(ids []string) int {

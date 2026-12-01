@@ -15,14 +15,25 @@ func TestMostCommonIds(t *testing.T) {
 	assert := assert.New(t)
 	assert.Len(commonIds, 3)
 
-	fmt.Printf("commonIds: %v\n", commonIds)
-
 	assert.Contains(commonIds, "76")
 	assert.Contains(commonIds, "57")
 	assert.Contains(commonIds, "43")
 }
 
-func TestMultiple(t *testing.T) {
+func TestLeastCommonIds(t *testing.T) {
+	commonIds := LeastCommonIds(testInput())
+
+	assert := assert.New(t)
+	assert.Len(commonIds, 3)
+
+	fmt.Printf("commonIds: %v\n", commonIds)
+
+	assert.Contains(commonIds, "45")
+	assert.Contains(commonIds, "78")
+	assert.Contains(commonIds, "55")
+}
+
+func TestProduct(t *testing.T) {
 	commonIds := MostCommonIds(testInput())
 
 	multiple := Product(commonIds)
