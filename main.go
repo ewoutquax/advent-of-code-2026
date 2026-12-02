@@ -7,8 +7,10 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	_ "github.com/ewoutquax/advent-of-code-2026/day01-dusty-shed"
+	_ "github.com/ewoutquax/advent-of-code-2026/day02-fulminating-farmland"
 	"github.com/ewoutquax/advent-of-code-2026/pkg/runner"
 )
 
@@ -26,7 +28,12 @@ func execPuzzle(day string) {
 
 	fnSolver := runner.Solvers()[day]
 
+	startedAt := time.Now()
 	fnSolver(fullFilePath)
+	endedAt := time.Now()
+
+	duration := endedAt.Sub(startedAt)
+	fmt.Printf("-=* Duration of puzzle %s: %v *=-\n", day, duration)
 }
 
 func printPuzzleNumbers() {

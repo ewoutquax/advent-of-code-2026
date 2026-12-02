@@ -16,10 +16,6 @@ type occurenceId struct {
 
 const Day string = "01"
 
-func init() {
-	runner.Register(Day, solve)
-}
-
 func LeastCommonIds(ids []string) []string {
 	occurenceIds := idsByFrequency(ids)
 
@@ -87,4 +83,8 @@ func solve(filePath string) {
 	leastCommontIds := LeastCommonIds(lines)
 	fmt.Printf("Multiple(mostCommontIds): %v\n", Product(mostCommontIds))
 	fmt.Printf("Multiple(leastCommontIds): %v\n", Product(leastCommontIds))
+}
+
+func init() {
+	runner.Register(Day, solve)
 }
