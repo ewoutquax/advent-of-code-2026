@@ -27,10 +27,10 @@ func TestForestCountSquares(t *testing.T) {
 	assert.Equal(t, 2, count)
 }
 
-func TestForestCountSquaresSkewed(t *testing.T) {
-	forest := ParseInput(testInputSkewedAsBytes())
+func TestForestCountSquaresTilted(t *testing.T) {
+	forest := ParseInput(testInputTiltedAsBytes())
 
-	count := forest.CountSquaresSkewed()
+	count := forest.CountSquaresTilted()
 	assert.Equal(t, 6, count)
 }
 
@@ -44,7 +44,7 @@ func testInputAsBytes() [][]byte {
 	}
 }
 
-func testInputSkewedAsBytes() [][]byte {
+func testInputTiltedAsBytes() [][]byte {
 	return [][]byte{
 		[]byte("#..#..#"),
 		[]byte("......."),

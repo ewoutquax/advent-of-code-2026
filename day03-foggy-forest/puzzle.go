@@ -17,7 +17,7 @@ type (
 
 const Day string = "03"
 
-func (f Forest) CountSquaresSkewed() int {
+func (f Forest) CountSquaresTilted() int {
 	var count = 0
 
 	for idx, topLeft := range f.Trees {
@@ -79,7 +79,7 @@ func (f Forest) cornersContainsTrees(x, y, vx, vy int) bool {
 }
 
 func CountSquares(f Forest) int       { return f.CountSquares() }
-func CountSquaresSkewed(f Forest) int { return f.CountSquaresSkewed() }
+func CountSquaresTilted(f Forest) int { return f.CountSquaresTilted() }
 
 func ParseInput(lines [][]byte) Forest {
 	var forest = Forest{
@@ -103,7 +103,7 @@ func solve(filePath string) {
 	forest := ParseInput(lines)
 
 	fmt.Printf("CountSquares(forest): %v\n", CountSquares(forest))
-	fmt.Printf("CountSquaresSkewed(forest): %v\n", CountSquaresSkewed(forest))
+	fmt.Printf("CountSquaresTilted(forest): %v\n", CountSquaresTilted(forest))
 }
 
 func init() {
