@@ -86,7 +86,7 @@ func MaxDistance(waypoints []Waypoint) int {
 		return int(j) - int(i)
 	})
 
-	return CalculateDistance(waypoints)
+	return CalculateDistance(sortedWaypoints)
 }
 
 func convToWaypoint(s byte) Waypoint {

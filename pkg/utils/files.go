@@ -1,16 +1,28 @@
 package utils
 
 import (
+	"bytes"
 	"os"
 	"strings"
 )
+
+func ReadFileAsBytes(filePath string) [][]byte {
+	raw, err := os.ReadFile(filePath)
+	if err != nil {
+		panic(err)
+	}
+
+	cleaned := bytes.TrimSuffix(raw, []byte("\n"))
+
+	return bytes.Split(cleaned, []byte("\n"))
+}
 
 func ReadFileAsLine(filePath string) string {
 	bytes, err := os.ReadFile(filePath)
 	if err != nil {
 		panic(err)
 	}
-	return strings.Trim(string(bytes), "\n)")
+	return strings.Trim(string(bytes), "\n")
 }
 
 func ReadFileAsLines(filePath string) []string {

@@ -9,49 +9,49 @@ import (
 )
 
 func TestParseInput(t *testing.T) {
-	forest := ParseInput(testInput())
+	forest := ParseInput(testInputAsBytes())
 
 	assert := assert.New(t)
 	assert.IsType(Forest{}, forest)
-	assert.Equal(4, forest.MaxX)
-	assert.Equal(4, forest.MaxY)
 
 	assert.Len(forest.Trees, 7)
-	assert.Contains(forest.Trees, image.Pt(0, 0))
-	assert.Contains(forest.Trees, image.Pt(2, 2))
+	assert.Equal(image.Pt(0, 0), forest.Trees[0])
+	assert.Equal(image.Pt(2, 2), forest.Trees[2])
+	assert.Equal(image.Pt(4, 4), forest.Trees[len(forest.Trees)-1])
 }
 
 func TestForestCountSquares(t *testing.T) {
-	forest := ParseInput(testInput())
+	forest := ParseInput(testInputAsBytes())
 
 	count := forest.CountSquares()
 	assert.Equal(t, 2, count)
 }
 
 func TestForestCountSquaresSkewed(t *testing.T) {
-	forest := ParseInput(testInputSkewed())
+	forest := ParseInput(testInputSkewedAsBytes())
 
 	count := forest.CountSquaresSkewed()
 	assert.Equal(t, 6, count)
 }
 
-func testInput() []string {
-	return []string{
-		"#...#",
-		".....",
-		"..#.#",
-		".....",
-		"#.#.#",
+func testInputAsBytes() [][]byte {
+	return [][]byte{
+		[]byte("#...#"),
+		[]byte("....."),
+		[]byte("..#.#"),
+		[]byte("....."),
+		[]byte("#.#.#"),
 	}
 }
-func testInputSkewed() []string {
-	return []string{
-		"#..#..#",
-		".......",
-		".......",
-		"#..#..#",
-		".......",
-		".......",
-		"#..#..#",
+
+func testInputSkewedAsBytes() [][]byte {
+	return [][]byte{
+		[]byte("#..#..#"),
+		[]byte("......."),
+		[]byte("......."),
+		[]byte("#..#..#"),
+		[]byte("......."),
+		[]byte("......."),
+		[]byte("#..#..#"),
 	}
 }

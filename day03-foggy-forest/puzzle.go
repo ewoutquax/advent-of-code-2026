@@ -3,18 +3,15 @@ package day03foggyforest
 import (
 	"fmt"
 	"image"
-	"strings"
 
 	"github.com/ewoutquax/advent-of-code-2026/pkg/runner"
 	"github.com/ewoutquax/advent-of-code-2026/pkg/utils"
 )
 
 type (
-	Tree   struct{}
 	Forest struct {
-		MaxX  int
-		MaxY  int
-		Trees map[image.Point]Tree
+		Grid  [][]byte
+		Trees []image.Point
 	}
 )
 
@@ -23,22 +20,15 @@ const Day string = "03"
 func (f Forest) CountSquaresSkewed() int {
 	var count = 0
 
-	for topLeftPoint := range f.Trees {
-		// Find all trees to the right and below the current tree, to get the topRightPoint
-		for topRightPoint := range f.Trees {
-			if topLeftPoint.X < topRightPoint.X && topLeftPoint.Y <= topRightPoint.Y {
-				// Calculate the vector
-				vX := topRightPoint.X - topLeftPoint.X
-				vY := topRightPoint.Y - topLeftPoint.Y
+	for idx, topLeft := range f.Trees {
+		for _, topRight := range f.Trees[idx:] {
+			if topLeft.X < topRight.X && topLeft.Y <= topRight.Y {
+				// We found the topRight tree; calculate the vectors
+				vX := topRight.X - topLeft.X
+				vY := topRight.Y - topLeft.Y
 
-				// Are there trees on the other 2 corners?
-				bottomLeftPoint := image.Pt(topLeftPoint.X-vY, topLeftPoint.Y+vX)
-				bottomRightPoint := image.Pt(topLeftPoint.X+vX-vY, topLeftPoint.Y+vX+vY)
-
-				if _, ok := f.Trees[bottomLeftPoint]; ok {
-					if _, ok := f.Trees[bottomRightPoint]; ok {
-						count++
-					}
+				if f.cornersContainsTrees(topLeft.X, topLeft.Y, vX, vY) {
+					count++
 				}
 			}
 		}
@@ -50,11 +40,12 @@ func (f Forest) CountSquaresSkewed() int {
 func (f Forest) CountSquares() int {
 	var count = 0
 
-	for y := range f.MaxY {
-		for x := range f.MaxX {
-			maxSize := min(f.MaxY-y, f.MaxX-x)
-			for size := 1; size <= maxSize; size++ {
-				if f.cornersContainsTrees(x, y, size, 0) {
+	for idx, pointTopLeft := range f.Trees {
+		for _, pointTopRight := range f.Trees[idx+1:] {
+			if pointTopLeft.X < pointTopRight.X && pointTopLeft.Y == pointTopRight.Y {
+				size := pointTopRight.X - pointTopLeft.X
+
+				if f.cornersContainsTrees(pointTopLeft.X, pointTopLeft.Y, size, 0) {
 					count++
 				}
 			}
@@ -64,16 +55,22 @@ func (f Forest) CountSquares() int {
 	return count
 }
 
-func (f Forest) cornersContainsTrees(x, y, size, skew int) bool {
+func (f Forest) cornersContainsTrees(x, y, vx, vy int) bool {
 	corners := []image.Point{
-		image.Pt(x, y),
-		image.Pt(x-skew, y+size-skew),
-		image.Pt(x+size-skew, y+skew),
-		image.Pt(x+size-skew-skew, y+size),
+		// image.Pt(x, y),
+		// image.Pt(x+vx, y+vy),
+		image.Pt(x-vy, y+vx),
+		image.Pt(x+vx-vy, y+vx+vy),
 	}
 
 	for _, corner := range corners {
-		if _, ok := f.Trees[corner]; !ok {
+		if corner.Y < 0 || corner.Y >= len(f.Grid) {
+			return false
+		}
+		if corner.X < 0 || corner.X >= len(f.Grid[y]) {
+			return false
+		}
+		if f.Grid[corner.Y][corner.X] != '#' {
 			return false
 		}
 	}
@@ -84,17 +81,16 @@ func (f Forest) cornersContainsTrees(x, y, size, skew int) bool {
 func CountSquares(f Forest) int       { return f.CountSquares() }
 func CountSquaresSkewed(f Forest) int { return f.CountSquaresSkewed() }
 
-func ParseInput(lines []string) Forest {
+func ParseInput(lines [][]byte) Forest {
 	var forest = Forest{
-		Trees: make(map[image.Point]Tree),
-		MaxX:  len(lines[0]) - 1,
-		MaxY:  len(lines) - 1,
+		Grid:  lines,
+		Trees: make([]image.Point, 0),
 	}
 
 	for y, line := range lines {
-		for x, char := range strings.Split(line, "") {
-			if char == "#" {
-				forest.Trees[image.Pt(x, y)] = Tree{}
+		for x := range len(line) {
+			if line[x] == '#' {
+				forest.Trees = append(forest.Trees, image.Pt(x, y))
 			}
 		}
 	}
@@ -103,7 +99,7 @@ func ParseInput(lines []string) Forest {
 }
 
 func solve(filePath string) {
-	lines := utils.ReadFileAsLines(filePath)
+	lines := utils.ReadFileAsBytes(filePath)
 	forest := ParseInput(lines)
 
 	fmt.Printf("CountSquares(forest): %v\n", CountSquares(forest))
