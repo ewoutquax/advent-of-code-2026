@@ -3,7 +3,6 @@ package day02fulminatingfarmland
 import (
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/ewoutquax/advent-of-code-2026/pkg/runner"
 	"github.com/ewoutquax/advent-of-code-2026/pkg/utils"
@@ -28,6 +27,15 @@ const (
 	WaypointViolet
 )
 
+var byteToWaypoints = map[byte]Waypoint{
+	'r': WaypointRed,
+	'o': WaypointOrange,
+	'y': WaypointYellow,
+	'g': WaypointGreen,
+	'b': WaypointBlue,
+	'v': WaypointViolet,
+}
+
 func (r *Robot) MoveToWaypoint(w Waypoint) {
 	if w <= r.CurrentWaypoint {
 		r.Distance += 6
@@ -40,7 +48,7 @@ func (r *Robot) MoveToWaypoint(w Waypoint) {
 func ParseInput(line string) []Waypoint {
 	var waypoints []Waypoint = make([]Waypoint, len(line))
 
-	for idx, char := range strings.Split(line, "") {
+	for idx, char := range []byte(line) {
 		waypoints[idx] = convToWaypoint(char)
 	}
 
@@ -65,7 +73,9 @@ func CalculateDistance(waypoints []Waypoint) int {
 }
 
 func MaxDistance(waypoints []Waypoint) int {
-	slices.SortFunc(waypoints, func(i, j Waypoint) int {
+	sortedWaypoints := slices.Clone(waypoints)
+
+	slices.SortFunc(sortedWaypoints, func(i, j Waypoint) int {
 		if i == WaypointRed {
 			return -1
 		}
@@ -73,21 +83,14 @@ func MaxDistance(waypoints []Waypoint) int {
 			return 1
 		}
 
-		return int(j - i)
+		return int(j) - int(i)
 	})
 
 	return CalculateDistance(waypoints)
 }
 
-func convToWaypoint(s string) Waypoint {
-	return map[string]Waypoint{
-		"r": WaypointRed,
-		"o": WaypointOrange,
-		"y": WaypointYellow,
-		"g": WaypointGreen,
-		"b": WaypointBlue,
-		"v": WaypointViolet,
-	}[s]
+func convToWaypoint(s byte) Waypoint {
+	return byteToWaypoints[s]
 }
 
 func solve(filePath string) {
