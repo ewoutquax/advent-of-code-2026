@@ -1,8 +1,6 @@
 package day01dustyshed_test
 
 import (
-	"fmt"
-
 	"testing"
 
 	. "github.com/ewoutquax/advent-of-code-2026/day01-dusty-shed"
@@ -25,8 +23,6 @@ func TestLeastCommonIds(t *testing.T) {
 
 	assert := assert.New(t)
 	assert.Len(commonIds, 3)
-
-	fmt.Printf("commonIds: %v\n", commonIds)
 
 	assert.Contains(commonIds, "45")
 	assert.Contains(commonIds, "78")

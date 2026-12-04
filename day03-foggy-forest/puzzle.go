@@ -24,10 +24,10 @@ func (f Forest) CountSquaresTilted() int {
 		for _, topRight := range f.Trees[idx:] {
 			if topLeft.X < topRight.X && topLeft.Y <= topRight.Y {
 				// We found the topRight tree; calculate the vectors
-				vX := topRight.X - topLeft.X
-				vY := topRight.Y - topLeft.Y
+				dX := topRight.X - topLeft.X
+				dY := topRight.Y - topLeft.Y
 
-				if f.cornersContainsTrees(topLeft.X, topLeft.Y, vX, vY) {
+				if f.cornersContainsTrees(topLeft.X, topLeft.Y, dX, dY) {
 					count++
 				}
 			}
@@ -55,12 +55,12 @@ func (f Forest) CountSquares() int {
 	return count
 }
 
-func (f Forest) cornersContainsTrees(x, y, vx, vy int) bool {
+func (f Forest) cornersContainsTrees(x, y, dx, dy int) bool {
 	corners := []image.Point{
 		// image.Pt(x, y),
 		// image.Pt(x+vx, y+vy),
-		image.Pt(x-vy, y+vx),
-		image.Pt(x+vx-vy, y+vx+vy),
+		image.Pt(x-dy, y+dx),
+		image.Pt(x+dx-dy, y+dx+dy),
 	}
 
 	for _, corner := range corners {

@@ -12,6 +12,7 @@ import (
 	_ "github.com/ewoutquax/advent-of-code-2026/day01-dusty-shed"
 	_ "github.com/ewoutquax/advent-of-code-2026/day02-fulminating-farmland"
 	_ "github.com/ewoutquax/advent-of-code-2026/day03-foggy-forest"
+	_ "github.com/ewoutquax/advent-of-code-2026/day04-perilous-pier"
 	"github.com/ewoutquax/advent-of-code-2026/pkg/runner"
 )
 
