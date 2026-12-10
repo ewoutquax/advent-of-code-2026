@@ -15,6 +15,7 @@ import (
 	_ "github.com/ewoutquax/advent-of-code-2026/day04-perilous-pier"
 	_ "github.com/ewoutquax/advent-of-code-2026/day05-rhytmic-factory"
 	_ "github.com/ewoutquax/advent-of-code-2026/day08-word-pass"
+	_ "github.com/ewoutquax/advent-of-code-2026/day10-icy-expanse"
 	"github.com/ewoutquax/advent-of-code-2026/pkg/runner"
 )
 
