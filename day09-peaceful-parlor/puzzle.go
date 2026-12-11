@@ -75,31 +75,67 @@ func printTimeChar(char string) int {
 func (t Tile) IsKnown() bool { return t.Char != "." }
 func (t Tile) RequiredValue() int {
 	var requiredValue int = 0
-	for direction, n := range t.Connections {
+	for direction, c := range t.Connections {
 		switch direction {
 		case DirectionUp:
-			if n.Tile.UsedValue()&int(DirectionDown) == int(DirectionDown) {
+			if c.Tile.UsedValue()&int(DirectionDown) == int(DirectionDown) {
 				requiredValue += int(DirectionUp)
 			}
 		case DirectionRight:
-			if n.Tile.UsedValue()&int(DirectionLeft) == int(DirectionLeft) {
+			if c.Tile.UsedValue()&int(DirectionLeft) == int(DirectionLeft) {
 				requiredValue += int(DirectionRight)
 			}
 		case DirectionDown:
-			if n.Tile.UsedValue()&int(DirectionUp) == int(DirectionUp) {
+			if c.Tile.UsedValue()&int(DirectionUp) == int(DirectionUp) {
 				requiredValue += int(DirectionDown)
 			}
 		case DirectionLeft:
-			if n.Tile.UsedValue()&int(DirectionRight) == int(DirectionRight) {
+			if c.Tile.UsedValue()&int(DirectionRight) == int(DirectionRight) {
 				requiredValue += int(DirectionLeft)
 			}
 		default:
 			panic("No valid case found")
 		}
 	}
+	return requiredValue
+}
+func (t Tile) PossibleValue() int {
+	var possibleValue int = 0
+	for direction, c := range t.Connections {
+		switch direction {
+		case DirectionUp:
+			if c.Tile.OpenValue()&int(DirectionDown) == int(DirectionDown) {
+				possibleValue += int(DirectionUp)
+			}
+		case DirectionRight:
+			if c.Tile.OpenValue()&int(DirectionLeft) == int(DirectionLeft) {
+				possibleValue += int(DirectionRight)
+			}
+		case DirectionDown:
+			if c.Tile.OpenValue()&int(DirectionUp) == int(DirectionUp) {
+				possibleValue += int(DirectionDown)
+			}
+		case DirectionLeft:
+			if c.Tile.OpenValue()&int(DirectionRight) == int(DirectionRight) {
+				possibleValue += int(DirectionLeft)
+			}
+		default:
+			panic("No valid case found")
+		}
+	}
+	return possibleValue
 }
 
 func (t Tile) UsedValue() int {
+	value := t.OpenValue()
+	if value == 15 {
+		return 0
+	}
+	return value
+
+}
+
+func (t Tile) OpenValue() int {
 	return map[string]int{
 		"|": 5,
 		"-": 10,
@@ -117,39 +153,7 @@ func (t *Tile) DeductValue(mainboard Mainboard) bool {
 		return false
 	}
 
-	// Update the received tile with the connections from its surrounding tiles
-	if conn := t.Connections[DirectionUp]; conn.Tile != nil && !conn.Tile.Connections[DirectionDown].IsOpen {
-		conn.IsOpen = false
-		t.Connections[DirectionUp] = conn
-	}
-	if conn := t.Connections[DirectionRight]; conn.Tile != nil && !conn.Tile.Connections[DirectionLeft].IsOpen {
-		conn.IsOpen = false
-		t.Connections[DirectionRight] = conn
-	}
-	if conn := t.Connections[DirectionDown]; conn.Tile != nil && !conn.Tile.Connections[DirectionUp].IsOpen {
-		conn.IsOpen = false
-		t.Connections[DirectionDown] = conn
-	}
-	if conn := t.Connections[DirectionLeft]; conn.Tile != nil && !conn.Tile.Connections[DirectionRight].IsOpen {
-		conn.IsOpen = false
-		t.Connections[DirectionLeft] = conn
-	}
-
-	openConn := 0
-	if t.Connections[DirectionUp].IsOpen {
-		openConn += 1
-	}
-	if t.Connections[DirectionRight].IsOpen {
-		openConn += 2
-	}
-	if t.Connections[DirectionDown].IsOpen {
-		openConn += 4
-	}
-	if t.Connections[DirectionLeft].IsOpen {
-		openConn += 8
-	}
-
-	switch openConn {
+	switch t.RequiredValue() {
 	case 3:
 		t.Char = "L"
 	case 5:
@@ -166,8 +170,23 @@ func (t *Tile) DeductValue(mainboard Mainboard) bool {
 		t.Char = "."
 	}
 
-	if t.Location.X == 1 && t.Location.Y == 0 {
-		fmt.Printf("(1,0): openConn: %v\n", openConn)
+	if t.Char == "." {
+		switch t.PossibleValue() {
+		case 3:
+			t.Char = "L"
+		case 5:
+			t.Char = "|"
+		case 6:
+			t.Char = "F"
+		case 9:
+			t.Char = "J"
+		case 10:
+			t.Char = "-"
+		case 12:
+			t.Char = "7"
+		default:
+			t.Char = "."
+		}
 	}
 
 	if t.IsKnown() {
@@ -241,7 +260,10 @@ func ParseInput(lines []string) Mainboard {
 
 func solve(filePath string) {
 	lines := utils.ReadFileAsLines(filePath)
-	_ = lines
+	mainboard := ParseInput(lines)
+
+	DeduceValuesAllTiles(mainboard)
+	fmt.Printf("mainboard.PrintTimeMs(): %v\n", mainboard.PrintTimeMs())
 }
 
 func init() {
