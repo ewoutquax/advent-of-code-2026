@@ -9,55 +9,78 @@ import (
 )
 
 func TestParseInput(t *testing.T) {
-	locations := ParseInput(testInputShovel())
+	rows := ParseInput(testInputShovel())
 
 	assert := assert.New(t)
-	assert.IsType(map[string]*Location{}, locations)
-	assert.Len(locations, 9)
-	assert.Len(locations["SHOVEL"].Lines, 1)
-	assert.Len(locations["A"].Lines, 2)
-	assert.Len(locations["B"].Lines, 2)
-	assert.Len(locations["H"].Lines, 1)
+	assert.IsType([]Row{}, rows)
+	assert.Len(rows, 8)
+
+	firstRow := rows[0]
+	assert.Len(firstRow, 3)
+	assert.Equal(float64(1), firstRow["A"])
+	assert.Equal(float64(10606), firstRow["x"])
+	assert.Equal(float64(13707), firstRow["y"])
+
+	secondRow := rows[1]
+	assert.Len(secondRow, 4)
+	assert.Equal(float64(-1), secondRow["A"])
+	assert.Equal(float64(1), secondRow["B"])
+	assert.Equal(float64(17), secondRow["x"])
+	assert.Equal(float64(-161), secondRow["y"])
+
+	lastRow := rows[len(rows)-1]
+	fmt.Printf("lastRow: %v\n", lastRow)
+	assert.Len(lastRow, 5)
+	assert.Equal(float64(1), lastRow["D"])
+	assert.Equal(float64(-0.5), lastRow["E"])
+	assert.Equal(float64(-0.5), lastRow["B"])
+	assert.Equal(float64(0), lastRow["x"])
+	assert.Equal(float64(0), lastRow["y"])
 }
 
-func TestLocationGetCoordinateAbsolute(t *testing.T) {
-	locations := ParseInput(testInputShovel())
-	assert.Equal(t, "(10606,13707)", GetCoordinate("A", locations).String())
+func TestRowFindPivots(t *testing.T) {
+	assert := assert.New(t)
+
+	rows := ParseInput(testInputShovel())
+
+	pivotsFirstRow := rows[0].FindPivots()
+	assert.Len(pivotsFirstRow, 1)
+	assert.Equal("A", pivotsFirstRow[0])
+
+	pivotsSecondRow := rows[1].FindPivots()
+	assert.Len(pivotsSecondRow, 1)
+
+	pivotsLastRow := rows[len(rows)-1].FindPivots()
+	assert.Len(pivotsLastRow, 1)
 }
 
-func TestLocationGetCoordinateFrom(t *testing.T) {
-	locations := ParseInput(testInputShovel())
-	assert.Equal(t, "(10623,13546)", GetCoordinate("B", locations).String())
+func TestEliminateSuperSimple(t *testing.T) {
+	input := []string{
+		"A is at 1,2",
+		"B is +3,+4 from A",
+	}
+
+	rows := ParseInput(input)
+	EliminateVars(rows)
+
+	updatedFirstRow := rows[0]
+	assert.Equal(t, float64(1), updatedFirstRow["x"])
+	assert.Equal(t, float64(2), updatedFirstRow["y"])
+	assert.Equal(t, float64(1), updatedFirstRow["A"])
+
+	updatedSecondRow := rows[1]
+	assert.Equal(t, float64(4), updatedSecondRow["x"])
+	assert.Equal(t, float64(6), updatedSecondRow["y"])
+	assert.Equal(t, float64(0), updatedSecondRow["A"])
+	assert.Equal(t, float64(1), updatedSecondRow["B"])
 }
 
-func TestLocationGetCoordinateBetween(t *testing.T) {
-	locations := ParseInput(testInputShovel())
-	assert.Equal(t, "(10185,13797)", GetCoordinate("SHOVEL", locations).String())
-}
+func TestFindShovel(t *testing.T) {
+	rows := ParseInput(testInputShovel())
+	EliminateVars(rows)
 
-func TestLocationGetCoordinateExtendedAt(t *testing.T) {
-	locations := ParseInput(testInputX())
-	assert.Equal(t, "(10606,13707)", GetCoordinate("A", locations).String())
-}
-
-func TestLocationGetCoordinateExtendedFrom(t *testing.T) {
-	locations := ParseInput(testInputX())
-	assert.Equal(t, "(10589,13868)", GetCoordinate("B", locations).String())
-}
-
-func TestLocationGetCoordinateExtendedBetween(t *testing.T) {
-	locations := ParseInput(testInputX())
-	assert.Equal(t, "(11252,13597)", GetCoordinate("C", locations).String())
-	assert.Equal(t, "(11252,13597)", GetCoordinate("X", locations).String())
-}
-
-func TestFindAllLocation(t *testing.T) {
-	locations := ParseInput(testInputX())
-	FindAllLocation(testInputX(), locations)
-
-	assert.True(t, locations["X"].IsKnown)
-
-	fmt.Printf("locations[\"X\"].Coordinate: %v\n", locations["X"].Coordinate)
+	loc := FindLocFor("SHOVEL", rows)
+	assert.Equal(t, "10185,13797", loc)
 }
 
 func testInputShovel() []string {

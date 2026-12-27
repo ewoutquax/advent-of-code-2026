@@ -2,8 +2,6 @@ package day07lavaflows
 
 import (
 	"fmt"
-	"image"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -11,262 +9,124 @@ import (
 	"github.com/ewoutquax/advent-of-code-2026/pkg/utils"
 )
 
-type Location struct {
-	IsKnown    bool
-	Name       string
-	Coordinate image.Point
-	Lines      []string
-}
-
 const Day string = "07"
 
-var inCalculation map[string]struct{} = make(map[string]struct{})
+type (
+	Row  map[string]float64
+	Rows []Row
+)
 
-func (l *Location) GetCoordinate(locations map[string]*Location) (image.Point, error) {
-	fmt.Printf("[GetCoordinate] %v\n", l.Name)
-	var line string
+func (r Row) FindPivots() []string {
+	var pivots []string = make([]string, 0)
 
-	if !l.IsKnown {
-		if _, ok := inCalculation[l.Name]; ok {
-			// fmt.Printf("[GetCoordinate] %v: already inCalculation\n", l.Name)
-			return image.Point{}, fmt.Errorf("%s is already inCalculation", l.Name)
-		}
-		inCalculation[l.Name] = struct{}{}
-
-		for idx := 0; idx < len(l.Lines) && !l.IsKnown; idx++ {
-			line = l.Lines[idx]
-
-			solveUnknownInLine(line, l, locations)
-		}
-
-		delete(inCalculation, l.Name)
-		if !l.IsKnown {
-			return image.Point{}, fmt.Errorf("%s in not calculatable", l.Name)
+	for key, value := range r {
+		if !(key == "x" || key == "y" || value == 0) {
+			pivots = append(pivots, key)
+			return pivots
 		}
 	}
 
-	return l.Coordinate, nil
+	return []string{}
 }
 
-func solveUnknownInLine(line string, l *Location, locations map[string]*Location) {
-	// fmt.Printf("%s: line (%d/%d): %v\n", l.Name, idx+1, len(l.Lines), line)
+func FindLocFor(name string, rows []Row) string {
+	var foundRow Row
+	for _, row := range rows {
+		if value, ok := row[name]; ok && value == 1 {
+			foundRow = row
+			break
+		}
+	}
 
-	var coor image.Point
-	var err error = fmt.Errorf("No suitable line found for %s", l.Name)
+	return fmt.Sprintf("%d,%d", int(foundRow["x"]), int(foundRow["y"]))
+}
 
+func EliminateVars(rows []Row) {
+	for idx1, row1 := range rows {
+		for _, pivot := range row1.FindPivots() {
+			for idx2, row2 := range rows {
+				if dividing := row2[pivot] / row1[pivot]; idx1 != idx2 && dividing != 0 {
+					for k, v := range row1 {
+						row2[k] -= dividing * v
+					}
+				}
+			}
+		}
+	}
+}
+
+func ParseInput(lines []string) []Row {
+	var rows []Row = make([]Row, len(lines))
+
+	for idx, line := range lines {
+		rows[idx] = parseLine(line)
+	}
+
+	return rows
+}
+
+func parseLine(line string) Row {
 	parts := strings.Split(line, " ")
+
 	switch {
-	case strings.Contains(line, "is at"):
-		coordinates := strings.Split(parts[len(parts)-1], ",")
-		coor = image.Pt(
-			convAtoI(coordinates[0]),
-			convAtoI(coordinates[1]),
-		)
-		err = nil
-	case strings.Contains(line, "from"):
-		offsets := strings.Split(parts[2], ",")
-
-		names := getNamesFromLine(line)
-		idxMyName := slices.Index(names, l.Name)
-
-		if idxMyName == 0 {
-			relative := locations[names[1]]
-			coor, err = relative.GetCoordinate(locations)
-			if err == nil {
-				coor = coor.Add(image.Pt(
-					convAtoI(offsets[0]),
-					convAtoI(offsets[1]),
-				))
-			}
-		}
-		if idxMyName == 1 {
-			relative := locations[names[0]]
-			coor, err = relative.GetCoordinate(locations)
-			if err == nil {
-				coor = coor.Add(image.Pt(
-					convAtoI(offsets[0])*-1,
-					convAtoI(offsets[1])*-1,
-				))
-			}
-		}
-	case strings.Contains(line, "between"):
-		names := getNamesFromLine(line)
-		idxMyName := slices.Index(names, l.Name)
-
-		if idxMyName == 0 {
-			relativeName1 := names[1]
-			relativeName2 := names[2]
-			relative1 := locations[relativeName1]
-			relative2 := locations[relativeName2]
-
-			coordinate1, err1 := relative1.GetCoordinate(locations)
-			coordinate2, err2 := relative2.GetCoordinate(locations)
-
-			err = nil
-			if err1 != nil {
-				err = err1
-			} else if err2 != nil {
-				err = err2
-			}
-
-			if err == nil {
-				coor = image.Pt(
-					(coordinate1.X+coordinate2.X)/2,
-					(coordinate1.Y+coordinate2.Y)/2,
-				)
-			}
-		}
-		if idxMyName == 1 {
-			relativeName1 := names[0]
-			relativeName2 := names[2]
-			relative1 := locations[relativeName1]
-			relative2 := locations[relativeName2]
-
-			coordinate1, err1 := relative1.GetCoordinate(locations)
-			coordinate2, err2 := relative2.GetCoordinate(locations)
-
-			err = nil
-			if err1 != nil {
-				err = err1
-			} else if err2 != nil {
-				err = err2
-			}
-
-			if err == nil {
-				coor = image.Pt(
-					(coordinate1.X*2 - coordinate2.X),
-					(coordinate1.Y*2 - coordinate2.Y),
-				)
-			}
-		}
-		if idxMyName == 2 {
-			relativeName1 := names[0]
-			relativeName2 := names[1]
-			relative1 := locations[relativeName1]
-			relative2 := locations[relativeName2]
-
-			coordinate1, err1 := relative1.GetCoordinate(locations)
-			coordinate2, err2 := relative2.GetCoordinate(locations)
-
-			err = nil
-			if err1 != nil {
-				err = err1
-			} else if err2 != nil {
-				err = err2
-			}
-
-			if err == nil {
-				coor = image.Pt(
-					(coordinate1.X*2 - coordinate2.X),
-					(coordinate1.Y*2 - coordinate2.Y),
-				)
-			}
-		}
+	case parts[2] == "at":
+		return parseLineAt(parts)
+	case parts[2] == "between":
+		return parseLineBetween(parts)
+	case parts[3] == "from":
+		return parseLineFrom(parts)
 	default:
-		panic("No valid case found")
-	}
-
-	if err == nil {
-		l.Coordinate = coor
-		l.IsKnown = true
-		fmt.Printf("%v is at %s via line '%s'\n", l.Name, l.Coordinate.String(), line)
-	} else {
-		panic(err)
+		panic(fmt.Sprintf("Unknown line type: '%s'", line))
 	}
 }
 
-func convAtoI(s string) int {
+func parseLineFrom(parts []string) Row {
+	locParts := strings.Split(parts[2], ",")
+
+	return Row{
+		parts[0]: 1,
+		parts[4]: -1,
+		"x":      convAtoFloat(locParts[0]),
+		"y":      convAtoFloat(locParts[1]),
+	}
+}
+
+func parseLineBetween(parts []string) Row {
+	return Row{
+		parts[0]: 1,
+		parts[3]: -0.5,
+		parts[5]: -0.5,
+		"x":      0,
+		"y":      0,
+	}
+}
+
+func parseLineAt(parts []string) Row {
+	locParts := strings.Split(parts[3], ",")
+
+	return Row{
+		parts[0]: 1,
+		"x":      convAtoFloat(locParts[0]),
+		"y":      convAtoFloat(locParts[1]),
+	}
+}
+
+func convAtoFloat(s string) float64 {
 	nr, err := strconv.Atoi(s)
 	if err != nil {
 		panic(err)
 	}
-	return nr
-}
 
-func ParseInput(lines []string) map[string]*Location {
-	var locations map[string]*Location = make(map[string]*Location, len(lines))
-
-	for _, line := range lines {
-		locationNames := getNamesFromLine(line)
-
-		for _, locationName := range locationNames {
-			if _, ok := locations[locationName]; !ok {
-				locations[locationName] = &Location{
-					IsKnown:    false,
-					Name:       locationName,
-					Coordinate: image.Point{},
-					Lines:      make([]string, 0),
-				}
-			}
-
-			locations[locationName].Lines = append(locations[locationName].Lines, line)
-		}
-	}
-
-	return locations
-}
-
-func getNamesFromLine(line string) []string {
-	parts := strings.Split(line, " ")
-	switch {
-	case strings.Contains(line, "at"):
-		return []string{parts[0]}
-	case strings.Contains(line, "from"):
-		return []string{parts[0], parts[len(parts)-1]}
-	case strings.Contains(line, "between"):
-		return []string{parts[0], parts[len(parts)-3], parts[len(parts)-1]}
-	default:
-		panic(fmt.Sprintf("Unrecognized line: '%s'", line))
-	}
-}
-
-func GetCoordinate(name string, locations map[string]*Location) image.Point {
-	loc, err := locations[name].GetCoordinate(locations)
-	if err != nil {
-		panic(err)
-	}
-
-	return loc
-}
-
-func FindAllLocation(lines []string, locations map[string]*Location) {
-	for !locations["X"].IsKnown {
-		for _, line := range lines {
-			// fmt.Printf("testing line: %v\n", line)
-			locationNames := getNamesFromLine(line)
-			switch {
-			case strings.Contains(line, "is at"):
-				if !locations[locationNames[0]].IsKnown {
-					solveUnknownInLine(line, locations[locationNames[0]], locations)
-				}
-			case strings.Contains(line, "from"):
-				if locations[locationNames[0]].IsKnown && !locations[locationNames[1]].IsKnown {
-					solveUnknownInLine(line, locations[locationNames[1]], locations)
-				} else if !locations[locationNames[0]].IsKnown && locations[locationNames[1]].IsKnown {
-					solveUnknownInLine(line, locations[locationNames[0]], locations)
-				}
-			case strings.Contains(line, "between"):
-				if locations[locationNames[0]].IsKnown && locations[locationNames[1]].IsKnown && !locations[locationNames[2]].IsKnown {
-					solveUnknownInLine(line, locations[locationNames[2]], locations)
-				} else if locations[locationNames[0]].IsKnown && !locations[locationNames[1]].IsKnown && locations[locationNames[2]].IsKnown {
-					solveUnknownInLine(line, locations[locationNames[1]], locations)
-				} else if !locations[locationNames[0]].IsKnown && locations[locationNames[1]].IsKnown && locations[locationNames[2]].IsKnown {
-					solveUnknownInLine(line, locations[locationNames[0]], locations)
-				}
-			default:
-				panic("No valid case found")
-			}
-		}
-	}
+	return float64(nr)
 }
 
 func solve(filePath string) {
 	lines := utils.ReadFileAsLines(filePath)
-	locations := ParseInput(lines)
-	FindAllLocation(lines, locations)
+	rows := ParseInput(lines)
+	EliminateVars(rows)
 
-	// fmt.Printf("locations[\"SHOVEL\"].GetCoordinate(locations): %v\n", GetCoordinate("SHOVEL", locations))
-	fmt.Printf("locations[\"X\"].GetCoordinate(locations): %v\n", GetCoordinate("X", locations))
+	fmt.Printf("FindLocFor(\"SHOVEL\", rows): %v\n", FindLocFor("SHOVEL", rows))
+	fmt.Printf("FindLocFor(\"X\", rows): %v\n", FindLocFor("X", rows))
 }
 
 func init() {
