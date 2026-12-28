@@ -2,6 +2,7 @@ package day07lavaflows
 
 import (
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 
@@ -32,13 +33,13 @@ func (r Row) FindPivots() []string {
 func FindLocFor(name string, rows []Row) string {
 	var foundRow Row
 	for _, row := range rows {
-		if value, ok := row[name]; ok && value == 1 {
+		if value, ok := row[name]; ok && value != 0 {
 			foundRow = row
 			break
 		}
 	}
 
-	return fmt.Sprintf("%d,%d", int(foundRow["x"]), int(foundRow["y"]))
+	return fmt.Sprintf("%d,%d", int(math.Round(foundRow["x"]/foundRow[name])), int(math.Round(foundRow["y"]/foundRow[name])))
 }
 
 func EliminateVars(rows []Row) {
