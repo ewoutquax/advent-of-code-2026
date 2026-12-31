@@ -16,18 +16,89 @@ func TestParseInput(t *testing.T) {
 	assert.Len(mainboard.Tiles, 36)
 	assert.Equal(5, mainboard.MaxX)
 	assert.Equal(5, mainboard.MaxY)
+	assert.Equal(3, mainboard.NrGroups)
+	assert.Equal(Group(4), mainboard.MaxGroupNr)
 
-	// assert edges have closed connections to grid-offsites
-	assert.False(mainboard.Tiles[image.Pt(2, 0)].Connections[DirectionUp].IsOpen)
-	assert.False(mainboard.Tiles[image.Pt(2, 5)].Connections[DirectionDown].IsOpen)
-	assert.False(mainboard.Tiles[image.Pt(0, 1)].Connections[DirectionLeft].IsOpen)
-	assert.False(mainboard.Tiles[image.Pt(5, 1)].Connections[DirectionRight].IsOpen)
+	// Assert the group of each tile
+	tile1 := mainboard.Tiles[image.Pt(0, 2)]
+	tile2 := mainboard.Tiles[image.Pt(0, 3)]
+	tile3 := mainboard.Tiles[image.Pt(4, 2)]
+	tile4 := mainboard.Tiles[image.Pt(3, 3)]
 
-	// Assert connections
-	assert.Nil(mainboard.Tiles[image.Pt(0, 0)].Connections[DirectionUp].Tile)
-	assert.Nil(mainboard.Tiles[image.Pt(0, 0)].Connections[DirectionLeft].Tile)
-	assert.Equal("(1,0)", mainboard.Tiles[image.Pt(0, 0)].Connections[DirectionRight].Tile.Location.String())
-	assert.Equal("(0,1)", mainboard.Tiles[image.Pt(0, 0)].Connections[DirectionDown].Tile.Location.String())
+	assert.Equal(Group(1), tile1.Group)
+	assert.Equal(Group(1), tile2.Group)
+	assert.Equal(Group(2), tile3.Group)
+	assert.Equal(Group(4), tile4.Group)
+
+	// Assert optional ports of the tiles on the sides
+	tileTop := mainboard.Tiles[image.Pt(2, 0)]    // This is also blocked by the '#' to the left
+	tileRight := mainboard.Tiles[image.Pt(5, 2)]  // This is NOT blocked by the 'F' to the left
+	tileBottom := mainboard.Tiles[image.Pt(4, 5)] // This is also blocked by the '#' to the right
+	tileLeft := mainboard.Tiles[image.Pt(0, 4)]   // This is also blocked by the 'L' above
+
+	tileBottomLeft := mainboard.Tiles[image.Pt(0, 5)]  // This is a corner
+	tileBottomRight := mainboard.Tiles[image.Pt(5, 5)] // This is a corner
+
+	assert.Equal(12, tileTop.OptionalPortsValue)
+	assert.Equal(13, tileRight.OptionalPortsValue)
+	assert.Equal(3, tileBottom.OptionalPortsValue)
+	assert.Equal(6, tileLeft.OptionalPortsValue)
+
+	assert.Equal(3, tileBottomLeft.OptionalPortsValue)
+	assert.Equal(9, tileBottomRight.OptionalPortsValue)
+}
+
+func TestTilePossibleShapes(t *testing.T) {
+	var err error
+	tileAll := Tile{
+		Char:               ".",
+		RequiredPortsValue: 0,
+		OptionalPortsValue: 15,
+	}
+
+	err = tileAll.FindPossibleChars()
+	assert.Nil(t, err)
+	assert.Len(t, tileAll.PossibleChars, 6)
+	assert.Equal(t, []string{"-", "7", "F", "J", "L", "|"}, tileAll.PossibleChars)
+
+	// Tile with required corner
+	tileCorner := Tile{
+		Char:               ".",
+		RequiredPortsValue: 3,
+		OptionalPortsValue: 15,
+	}
+	err = tileCorner.FindPossibleChars()
+	assert.Nil(t, err)
+	assert.Equal(t, []string{"L"}, tileCorner.PossibleChars)
+
+	// Tile with required straight
+	tileStraight := Tile{
+		Char:               ".",
+		RequiredPortsValue: 10,
+		OptionalPortsValue: 15,
+	}
+	err = tileStraight.FindPossibleChars()
+	assert.Nil(t, err)
+	assert.Equal(t, []string{"-"}, tileStraight.PossibleChars)
+
+	// Tile with 3 required ports
+	tileTooManyRequired := Tile{
+		Char:               ".",
+		RequiredPortsValue: 7,
+		OptionalPortsValue: 15,
+	}
+	err = tileTooManyRequired.FindPossibleChars()
+	assert.NotNil(t, err)
+
+	// Tile with no optional port above
+	tileDirUpBlocked := Tile{
+		Char:               ".",
+		RequiredPortsValue: 0,
+		OptionalPortsValue: 14,
+	}
+	err = tileDirUpBlocked.FindPossibleChars()
+	assert.Nil(t, err)
+	assert.Equal(t, []string{"-", "7", "F"}, tileDirUpBlocked.PossibleChars)
 }
 
 func TestGridDeductTileChar(t *testing.T) {
@@ -35,8 +106,8 @@ func TestGridDeductTileChar(t *testing.T) {
 	mainboard := ParseInput(testInput())
 
 	tile := mainboard.Tiles[image.Pt(0, 0)]
-	assert.False(tile.IsKnown())
 
+	assert.False(tile.IsKnown())
 	tile.DeductValue(mainboard)
 	assert.True(tile.IsKnown())
 	assert.Equal("F", tile.Char)
@@ -67,12 +138,16 @@ func TestMainboardPrintTime(t *testing.T) {
 }
 
 func TestDeduceValueAllTiles(t *testing.T) {
-	mainboard := ParseInput(testInput())
+	mainboardMedium := ParseInput(testInput())
+	DeduceValuesAllTiles(mainboardMedium)
+	printTimeMedium := mainboardMedium.PrintTimeMs()
 
-	DeduceValuesAllTiles(mainboard)
-	printTime := mainboard.PrintTimeMs()
+	mainboardLarge := ParseInput(testInputLarge())
+	DeduceValuesAllTiles(mainboardLarge)
+	printTimeLarge := mainboardLarge.PrintTimeMs()
 
-	assert.Equal(t, 290521, printTime)
+	assert.Equal(t, 290521, printTimeMedium)
+	assert.Equal(t, 1853455, printTimeLarge)
 }
 
 func testInput() []string {
@@ -91,5 +166,20 @@ func testInputSmall() []string {
 		"F-7",
 		"|#|",
 		"L-J",
+	}
+}
+
+func testInputLarge() []string {
+	return []string{
+		"..........",
+		".|.F..|...",
+		"..|....-..",
+		"...L.F-..J",
+		"L...#...-.",
+		".....-...|",
+		"..7#L..|..",
+		"|.........",
+		"..||..-.-.",
+		"..........",
 	}
 }

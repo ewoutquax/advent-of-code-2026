@@ -3,6 +3,7 @@ package day09peacefulparlor
 import (
 	"fmt"
 	"image"
+	"slices"
 	"strings"
 
 	"github.com/ewoutquax/advent-of-code-2026/pkg/runner"
@@ -10,23 +11,23 @@ import (
 )
 
 type (
-	Direction  uint
-	Connection struct {
-		IsOpen bool
-		IsUsed bool
-		Tile   *Tile
-	}
+	Direction uint
+	Group     int
+
 	Tile struct {
-		Location      image.Point
-		Char          string
-		IsObstruction bool
-		IsDamaged     bool
-		Connections   map[Direction]Connection
+		Group
+		Location           image.Point
+		Char               string
+		PossibleChars      []string
+		RequiredPortsValue int
+		OptionalPortsValue int
 	}
 	Mainboard struct {
-		MaxX  int
-		MaxY  int
-		Tiles map[image.Point]*Tile
+		Tiles      map[image.Point]*Tile
+		MaxX       int
+		MaxY       int
+		NrGroups   int
+		MaxGroupNr Group
 	}
 )
 
@@ -36,14 +37,70 @@ const (
 	DirectionDown  Direction = 4
 	DirectionLeft  Direction = 8
 )
-
 const Day string = "09"
 
-var vectors = map[Direction]image.Point{
-	DirectionUp:    image.Pt(0, -1),
-	DirectionRight: image.Pt(1, 0),
-	DirectionDown:  image.Pt(0, 1),
-	DirectionLeft:  image.Pt(-1, 0),
+var CharToBinary = map[string]int{
+	"#": 0,
+	".": 0,
+	"L": 3,
+	"|": 5,
+	"F": 6,
+	"J": 9,
+	"-": 10,
+	"7": 12,
+}
+
+func (t *Tile) IsKnown() bool { return t.Char != "." }
+
+func (t *Tile) FindPossibleChars() error {
+	t.PossibleChars = make([]string, 0)
+	if t.Char != "." {
+		return nil
+	}
+
+	for char := range CharToBinary {
+		if char != "." && char != "#" {
+			t.PossibleChars = append(t.PossibleChars, char)
+		}
+	}
+
+	// Check for too many required ports
+	if t.RequiredPortsValue == 15 ||
+		t.RequiredPortsValue == int(15-DirectionUp) ||
+		t.RequiredPortsValue == int(15-DirectionRight) ||
+		t.RequiredPortsValue == int(15-DirectionDown) ||
+		t.RequiredPortsValue == int(15-DirectionLeft) {
+		return fmt.Errorf("Too many required ports used")
+	}
+
+	if t.RequiredPortsValue&int(DirectionUp) == int(DirectionUp) {
+		t.PossibleChars = intersect(t.PossibleChars, []string{"L", "|", "J"})
+	}
+	if t.RequiredPortsValue&int(DirectionRight) == int(DirectionRight) {
+		t.PossibleChars = intersect(t.PossibleChars, []string{"L", "F", "-"})
+	}
+	if t.RequiredPortsValue&int(DirectionDown) == int(DirectionDown) {
+		t.PossibleChars = intersect(t.PossibleChars, []string{"|", "F", "7"})
+	}
+	if t.RequiredPortsValue&int(DirectionLeft) == int(DirectionLeft) {
+		t.PossibleChars = intersect(t.PossibleChars, []string{"J", "-", "7"})
+	}
+
+	if t.OptionalPortsValue|int(DirectionUp) != t.OptionalPortsValue {
+		t.PossibleChars = intersect(t.PossibleChars, []string{"F", "-", "7"})
+	}
+	if t.OptionalPortsValue|int(DirectionRight) != t.OptionalPortsValue {
+		t.PossibleChars = intersect(t.PossibleChars, []string{"J", "|", "7"})
+	}
+	if t.OptionalPortsValue|int(DirectionDown) != t.OptionalPortsValue {
+		t.PossibleChars = intersect(t.PossibleChars, []string{"L", "-", "J"})
+	}
+	if t.OptionalPortsValue|int(DirectionLeft) != t.OptionalPortsValue {
+		t.PossibleChars = intersect(t.PossibleChars, []string{"L", "F", "|"})
+	}
+
+	slices.Sort(t.PossibleChars)
+	return nil
 }
 
 func (m Mainboard) PrintTimeMs() int {
@@ -51,7 +108,7 @@ func (m Mainboard) PrintTimeMs() int {
 	for y := range m.MaxY + 1 {
 		for x := range m.MaxX + 1 {
 			t := printTimeChar(m.Tiles[image.Pt(x, y)].Char) * (1 + y + x*1000)
-			fmt.Printf("%d,%d: %v\n", x, y, t)
+			// fmt.Printf("%d,%d: %v\n", x, y, t)
 			sum += t
 		}
 	}
@@ -72,139 +129,103 @@ func printTimeChar(char string) int {
 	}[char]
 }
 
-func (t Tile) IsKnown() bool { return t.Char != "." }
-func (t Tile) RequiredValue() int {
-	var requiredValue int = 0
-	for direction, c := range t.Connections {
-		switch direction {
-		case DirectionUp:
-			if c.Tile.UsedValue()&int(DirectionDown) == int(DirectionDown) {
-				requiredValue += int(DirectionUp)
-			}
-		case DirectionRight:
-			if c.Tile.UsedValue()&int(DirectionLeft) == int(DirectionLeft) {
-				requiredValue += int(DirectionRight)
-			}
-		case DirectionDown:
-			if c.Tile.UsedValue()&int(DirectionUp) == int(DirectionUp) {
-				requiredValue += int(DirectionDown)
-			}
-		case DirectionLeft:
-			if c.Tile.UsedValue()&int(DirectionRight) == int(DirectionRight) {
-				requiredValue += int(DirectionLeft)
-			}
-		default:
-			panic("No valid case found")
+func (m *Mainboard) SetTileChar(loc image.Point, char string) {
+	t := m.Tiles[loc]
+	t.Char = char
+
+	if char != "." && char != "#" {
+		m.NrGroups++
+		m.MaxGroupNr++
+
+		t.Group = Group(m.MaxGroupNr)
+	}
+
+	// Close port, or set required ports, in the surrounding tiles
+	if tileUp, ok := m.Tiles[t.Location.Add(image.Pt(0, -1))]; ok {
+		switch t.Char {
+		case "#", "F", "-", "7":
+			tileUp.OptionalPortsValue ^= int(DirectionDown)
+		case "L", "|", "J":
+			tileUp.RequiredPortsValue |= int(DirectionDown)
 		}
 	}
-	return requiredValue
-}
-func (t Tile) PossibleValue() int {
-	var possibleValue int = 0
-	for direction, c := range t.Connections {
-		switch direction {
-		case DirectionUp:
-			if c.Tile.OpenValue()&int(DirectionDown) == int(DirectionDown) {
-				possibleValue += int(DirectionUp)
-			}
-		case DirectionRight:
-			if c.Tile.OpenValue()&int(DirectionLeft) == int(DirectionLeft) {
-				possibleValue += int(DirectionRight)
-			}
-		case DirectionDown:
-			if c.Tile.OpenValue()&int(DirectionUp) == int(DirectionUp) {
-				possibleValue += int(DirectionDown)
-			}
-		case DirectionLeft:
-			if c.Tile.OpenValue()&int(DirectionRight) == int(DirectionRight) {
-				possibleValue += int(DirectionLeft)
-			}
-		default:
-			panic("No valid case found")
-		}
-	}
-	return possibleValue
-}
-
-func (t Tile) UsedValue() int {
-	value := t.OpenValue()
-	if value == 15 {
-		return 0
-	}
-	return value
-
-}
-
-func (t Tile) OpenValue() int {
-	return map[string]int{
-		"|": 5,
-		"-": 10,
-		"F": 6,
-		"7": 12,
-		"L": 3,
-		"J": 9,
-		".": 15,
-		"#": 0,
-	}[t.Char]
-}
-
-func (t *Tile) DeductValue(mainboard Mainboard) bool {
-	if t.IsKnown() {
-		return false
-	}
-
-	switch t.RequiredValue() {
-	case 3:
-		t.Char = "L"
-	case 5:
-		t.Char = "|"
-	case 6:
-		t.Char = "F"
-	case 9:
-		t.Char = "J"
-	case 10:
-		t.Char = "-"
-	case 12:
-		t.Char = "7"
-	default:
-		t.Char = "."
-	}
-
-	if t.Char == "." {
-		switch t.PossibleValue() {
-		case 3:
-			t.Char = "L"
-		case 5:
-			t.Char = "|"
-		case 6:
-			t.Char = "F"
-		case 9:
-			t.Char = "J"
-		case 10:
-			t.Char = "-"
-		case 12:
-			t.Char = "7"
-		default:
-			t.Char = "."
+	if tileRight, ok := m.Tiles[t.Location.Add(image.Pt(1, 0))]; ok {
+		switch t.Char {
+		case "#", "|", "J", "7":
+			tileRight.OptionalPortsValue ^= int(DirectionLeft)
+		case "L", "F", "-":
+			tileRight.RequiredPortsValue |= int(DirectionLeft)
 		}
 	}
 
-	if t.IsKnown() {
-		return true
+	if tileDown, ok := m.Tiles[t.Location.Add(image.Pt(0, 1))]; ok {
+		switch t.Char {
+		case "#", "L", "J", "-":
+			tileDown.OptionalPortsValue ^= int(DirectionUp)
+		case "|", "F", "7":
+			tileDown.RequiredPortsValue |= int(DirectionUp)
+		}
 	}
-	return false
+	if tileLeft, ok := m.Tiles[t.Location.Add(image.Pt(-1, 0))]; ok {
+		switch t.Char {
+		case "#", "L", "|", "F":
+			tileLeft.OptionalPortsValue ^= int(DirectionRight)
+		case "J", "-", "7":
+			tileLeft.RequiredPortsValue |= int(DirectionRight)
+		}
+	}
+
+	// Check for existing tiles, making a connTileCurrent with this one, and then merge them into the same group
+	connTileCurrent := CharToBinary[t.Char]
+	if connTileCurrent&int(DirectionUp) == int(DirectionUp) {
+		locUp := t.Location.Add(image.Pt(0, -1))
+		if tileUp, ok := m.Tiles[locUp]; ok {
+			connTileUp := CharToBinary[tileUp.Char]
+			if connTileUp&int(DirectionDown) == int(DirectionDown) {
+				m.mergeGroups(t, tileUp)
+			}
+		}
+	}
+}
+
+func (t *Tile) DeductValue(m Mainboard) (bool, error) {
+	err := t.FindPossibleChars()
+	if err != nil {
+		return false, err
+	}
+
+	var isUpdated bool = false
+	if len(t.PossibleChars) == 1 {
+		m.SetTileChar(t.Location, t.PossibleChars[0])
+		isUpdated = true
+	}
+
+	return isUpdated, nil
+}
+
+func (m *Mainboard) mergeGroups(tile1, tile2 *Tile) {
+	minGroupNr := min(tile1.Group, tile2.Group)
+	maxGroupNr := max(tile1.Group, tile2.Group)
+
+	for _, tile := range m.Tiles {
+		if tile.Group == maxGroupNr {
+			tile.Group = minGroupNr
+		}
+	}
+
+	m.NrGroups--
 }
 
 func DeduceValuesAllTiles(m Mainboard) {
-	var updated bool = true
+	var isUpdated bool = true
 
-	for updated {
-		updated = false
-		for y := range m.MaxY + 1 {
-			for x := range m.MaxX + 1 {
-				if m.Tiles[image.Pt(x, y)].DeductValue(m) {
-					updated = true
-				}
+	for isUpdated {
+		isUpdated = false
+
+		for _, tile := range m.Tiles {
+			isTileUpdated, _ := tile.DeductValue(m)
+			if isTileUpdated {
+				isUpdated = true
 			}
 		}
 	}
@@ -212,57 +233,72 @@ func DeduceValuesAllTiles(m Mainboard) {
 
 func ParseInput(lines []string) Mainboard {
 	var mainboard Mainboard = Mainboard{
-		MaxX:  0,
-		MaxY:  0,
 		Tiles: make(map[image.Point]*Tile),
+		MaxX:  len(lines[0]) - 1,
+		MaxY:  len(lines) - 1,
+	}
+
+	// Initialize the mainboard with empty tiles
+	for y, line := range lines {
+		for x := range strings.Split(line, "") {
+			loc := image.Pt(x, y)
+
+			tile := Tile{
+				Location:           loc,
+				Char:               ".",
+				Group:              0,
+				OptionalPortsValue: 15,
+				RequiredPortsValue: 0,
+			}
+
+			mainboard.Tiles[loc] = &tile
+		}
 	}
 
 	for y, line := range lines {
 		for x, char := range strings.Split(line, "") {
-			newTile := Tile{
-				Location:      image.Pt(x, y),
-				Char:          char,
-				IsObstruction: char == "#",
-				IsDamaged:     char == ".",
-				Connections:   make(map[Direction]Connection),
-			}
-			switch char {
-			case "#":
-				newTile.IsObstruction = true
-			case ".":
-				newTile.IsDamaged = true
-			}
+			loc := image.Pt(x, y)
 
-			mainboard.Tiles[image.Pt(x, y)] = &newTile
-			mainboard.MaxX = max(mainboard.MaxX, x)
+			mainboard.SetTileChar(loc, char)
 		}
-		mainboard.MaxY = max(mainboard.MaxY, y)
 	}
 
-	// Link all tiles
+	// Block the optional ports at the edges
 	for y := range mainboard.MaxY + 1 {
-		for x := range mainboard.MaxX + 1 {
-			currentTile := mainboard.Tiles[image.Pt(x, y)]
-			if !currentTile.IsKnown() {
-				for direction, vector := range vectors {
-					if n, ok := mainboard.Tiles[currentTile.Location.Add(vector)]; ok {
-						conn := currentTile.Connections[direction]
-						conn.Tile = n
-						currentTile.Connections[direction] = conn
-					}
-				}
-			}
-		}
+		tileLeft := mainboard.Tiles[image.Pt(0, y)]
+		tileRight := mainboard.Tiles[image.Pt(mainboard.MaxX, y)]
+
+		tileLeft.OptionalPortsValue ^= int(DirectionLeft)
+		tileRight.OptionalPortsValue ^= int(DirectionRight)
+	}
+	for x := range mainboard.MaxX + 1 {
+		tileTop := mainboard.Tiles[image.Pt(x, 0)]
+		tileBottom := mainboard.Tiles[image.Pt(x, mainboard.MaxY)]
+
+		tileTop.OptionalPortsValue ^= int(DirectionUp)
+		tileBottom.OptionalPortsValue ^= int(DirectionDown)
 	}
 
 	return mainboard
 }
 
+func intersect(s1 []string, s2 []string) []string {
+	var i []string = make([]string, 0)
+
+	for _, item := range s1 {
+		if slices.Contains(s2, item) {
+			i = append(i, item)
+		}
+	}
+
+	return i
+}
+
 func solve(filePath string) {
 	lines := utils.ReadFileAsLines(filePath)
 	mainboard := ParseInput(lines)
-
 	DeduceValuesAllTiles(mainboard)
+
 	fmt.Printf("mainboard.PrintTimeMs(): %v\n", mainboard.PrintTimeMs())
 }
 
