@@ -17,6 +17,7 @@ import (
 	_ "github.com/ewoutquax/advent-of-code-2026/day06-obscured-airfield"
 	_ "github.com/ewoutquax/advent-of-code-2026/day07-lava-flows"
 	_ "github.com/ewoutquax/advent-of-code-2026/day08-word-pass"
+	_ "github.com/ewoutquax/advent-of-code-2026/day09-peaceful-parlor"
 	_ "github.com/ewoutquax/advent-of-code-2026/day10-icy-expanse"
 	"github.com/ewoutquax/advent-of-code-2026/pkg/runner"
 )
