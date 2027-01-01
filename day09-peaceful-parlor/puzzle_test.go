@@ -1,6 +1,7 @@
 package day09peacefulparlor_test
 
 import (
+	"fmt"
 	"image"
 	"testing"
 
@@ -107,26 +108,26 @@ func TestGridDeductTileChar(t *testing.T) {
 
 	tile := mainboard.Tiles[image.Pt(0, 0)]
 
-	assert.False(tile.IsKnown())
-	tile.DeductValue(mainboard)
+	assert.True(tile.IsKnown())
+	tile.DeductValue(&mainboard)
 	assert.True(tile.IsKnown())
 	assert.Equal("F", tile.Char)
 
 	tile = mainboard.Tiles[image.Pt(0, 1)]
 	assert.False(tile.IsKnown())
-	tile.DeductValue(mainboard)
+	tile.DeductValue(&mainboard)
 	assert.True(tile.IsKnown())
 	assert.Equal("L", tile.Char)
 
 	tile = mainboard.Tiles[image.Pt(3, 2)]
 	assert.False(tile.IsKnown())
-	tile.DeductValue(mainboard)
+	tile.DeductValue(&mainboard)
 	assert.True(tile.IsKnown())
 	assert.Equal("J", tile.Char)
 
 	tile = mainboard.Tiles[image.Pt(3, 4)]
 	assert.False(tile.IsKnown())
-	tile.DeductValue(mainboard)
+	tile.DeductValue(&mainboard)
 	assert.False(tile.IsKnown())
 }
 
@@ -139,15 +140,51 @@ func TestMainboardPrintTime(t *testing.T) {
 
 func TestDeduceValueAllTiles(t *testing.T) {
 	mainboardMedium := ParseInput(testInput())
-	DeduceValuesAllTiles(mainboardMedium)
+	DeduceValuesAllTiles(&mainboardMedium)
 	printTimeMedium := mainboardMedium.PrintTimeMs()
 
 	mainboardLarge := ParseInput(testInputLarge())
-	DeduceValuesAllTiles(mainboardLarge)
+	DeduceValuesAllTiles(&mainboardLarge)
 	printTimeLarge := mainboardLarge.PrintTimeMs()
 
 	assert.Equal(t, 290521, printTimeMedium)
 	assert.Equal(t, 1853455, printTimeLarge)
+}
+
+func TestMainboardDetectIllegalMove(t *testing.T) {
+	mainboard := ParseInput(testInputMultiple())
+
+	tile1 := mainboard.Tiles[image.Pt(2, 0)]
+	tile2 := mainboard.Tiles[image.Pt(2, 1)]
+
+	err1 := mainboard.SetTileChar(tile1.Location, "F")
+	err2 := mainboard.SetTileChar(tile2.Location, "L")
+
+	assert.Nil(t, err1)
+	assert.NotNil(t, err2)
+}
+
+func TestFillComplete(t *testing.T) {
+	mainboard := ParseInput(testInputMultiple())
+
+	completeMainboard, err := FillComplete(mainboard)
+
+	assert.Nil(t, err)
+	assert.IsType(t, Mainboard{}, completeMainboard)
+
+	mainboardLarge := ParseInput(testInputLarge())
+	completeMainboardLarge, err := FillComplete(mainboardLarge)
+	printTime := completeMainboardLarge.PrintTimeMs()
+
+	for y := range completeMainboardLarge.MaxY + 1 {
+		for x := range completeMainboardLarge.MaxX + 1 {
+			fmt.Printf("%s", completeMainboardLarge.Tiles[image.Pt(x, y)].Char)
+		}
+		fmt.Println()
+	}
+
+	assert.Nil(t, err)
+	assert.Equal(t, 2663193, printTime)
 }
 
 func testInput() []string {
@@ -181,5 +218,12 @@ func testInputLarge() []string {
 		"|.........",
 		"..||..-.-.",
 		"..........",
+	}
+}
+
+func testInputMultiple() []string {
+	return []string{
+		"F..7",
+		"L..J",
 	}
 }

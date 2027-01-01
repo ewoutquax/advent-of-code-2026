@@ -23,6 +23,7 @@ type (
 		OptionalPortsValue int
 	}
 	Mainboard struct {
+		nested     int
 		Tiles      map[image.Point]*Tile
 		MaxX       int
 		MaxY       int
@@ -50,7 +51,8 @@ var CharToBinary = map[string]int{
 	"7": 12,
 }
 
-func (t *Tile) IsKnown() bool { return t.Char != "." }
+func (t *Tile) IsUnknown() bool { return t.Char == "." }
+func (t *Tile) IsKnown() bool   { return !t.IsUnknown() }
 
 func (t *Tile) FindPossibleChars() error {
 	t.PossibleChars = make([]string, 0)
@@ -103,6 +105,37 @@ func (t *Tile) FindPossibleChars() error {
 	return nil
 }
 
+func (t *Tile) DeepCopy() *Tile {
+	deepCopy := Tile{
+		Group:              t.Group,
+		Location:           t.Location,
+		Char:               t.Char,
+		RequiredPortsValue: t.RequiredPortsValue,
+		OptionalPortsValue: t.OptionalPortsValue,
+	}
+
+	copy(deepCopy.PossibleChars, t.PossibleChars)
+
+	return &deepCopy
+}
+
+func (m Mainboard) DeepCopy() Mainboard {
+	deepCopy := Mainboard{
+		nested:     m.nested + 1,
+		Tiles:      make(map[image.Point]*Tile, len(m.Tiles)),
+		MaxX:       m.MaxX,
+		MaxY:       m.MaxY,
+		NrGroups:   m.NrGroups,
+		MaxGroupNr: m.MaxGroupNr,
+	}
+
+	for loc, tile := range m.Tiles {
+		deepCopy.Tiles[loc] = tile.DeepCopy()
+	}
+
+	return deepCopy
+}
+
 func (m Mainboard) PrintTimeMs() int {
 	var sum int = 0
 	for y := range m.MaxY + 1 {
@@ -129,7 +162,7 @@ func printTimeChar(char string) int {
 	}[char]
 }
 
-func (m *Mainboard) SetTileChar(loc image.Point, char string) {
+func (m *Mainboard) SetTileChar(loc image.Point, char string) error {
 	t := m.Tiles[loc]
 	t.Char = char
 
@@ -178,17 +211,38 @@ func (m *Mainboard) SetTileChar(loc image.Point, char string) {
 	// Check for existing tiles, making a connTileCurrent with this one, and then merge them into the same group
 	connTileCurrent := CharToBinary[t.Char]
 	if connTileCurrent&int(DirectionUp) == int(DirectionUp) {
-		locUp := t.Location.Add(image.Pt(0, -1))
-		if tileUp, ok := m.Tiles[locUp]; ok {
-			connTileUp := CharToBinary[tileUp.Char]
-			if connTileUp&int(DirectionDown) == int(DirectionDown) {
-				m.mergeGroups(t, tileUp)
+		if tileUp := m.Tiles[t.Location.Add(image.Pt(0, -1))]; tileUp.Char != "." {
+			if err := m.mergeGroups(t, tileUp); err != nil {
+				return err
 			}
 		}
 	}
+	if connTileCurrent&int(DirectionRight) == int(DirectionRight) {
+		if tileRight := m.Tiles[t.Location.Add(image.Pt(1, 0))]; tileRight.Char != "." {
+			if err := m.mergeGroups(t, tileRight); err != nil {
+				return err
+			}
+		}
+	}
+	if connTileCurrent&int(DirectionDown) == int(DirectionDown) {
+		if tileDown := m.Tiles[t.Location.Add(image.Pt(0, 1))]; tileDown.Char != "." {
+			if err := m.mergeGroups(t, tileDown); err != nil {
+				return err
+			}
+		}
+	}
+	if connTileCurrent&int(DirectionLeft) == int(DirectionLeft) {
+		if tileLeft := m.Tiles[t.Location.Add(image.Pt(-1, 0))]; tileLeft.Char != "." {
+			if err := m.mergeGroups(t, tileLeft); err != nil {
+				return err
+			}
+		}
+	}
+
+	return nil
 }
 
-func (t *Tile) DeductValue(m Mainboard) (bool, error) {
+func (t *Tile) DeductValue(m *Mainboard) (bool, error) {
 	err := t.FindPossibleChars()
 	if err != nil {
 		return false, err
@@ -196,14 +250,33 @@ func (t *Tile) DeductValue(m Mainboard) (bool, error) {
 
 	var isUpdated bool = false
 	if len(t.PossibleChars) == 1 {
-		m.SetTileChar(t.Location, t.PossibleChars[0])
+		if err := m.SetTileChar(t.Location, t.PossibleChars[0]); err != nil {
+			return false, err
+		}
 		isUpdated = true
 	}
 
 	return isUpdated, nil
 }
 
-func (m *Mainboard) mergeGroups(tile1, tile2 *Tile) {
+func (m *Mainboard) mergeGroups(tile1, tile2 *Tile) error {
+	m.NrGroups--
+	// fmt.Printf(
+	// 	"merging group %v and %v of tile %s (%s) and %s (%s); remaining NrGroups: %d\n",
+	// 	tile1.Group,
+	// 	tile2.Group,
+	// 	tile1.Location.String(),
+	// 	tile1.Char,
+	// 	tile2.Location.String(),
+	// 	tile2.Char,
+	// 	m.NrGroups,
+	// )
+
+	if tile1.Group == tile2.Group && m.NrGroups >= 1 {
+		// We're creating an inner loop of tiles, without using all existing tiles
+		return fmt.Errorf("Creating an inner loop")
+	}
+
 	minGroupNr := min(tile1.Group, tile2.Group)
 	maxGroupNr := max(tile1.Group, tile2.Group)
 
@@ -213,29 +286,95 @@ func (m *Mainboard) mergeGroups(tile1, tile2 *Tile) {
 		}
 	}
 
-	m.NrGroups--
+	return nil
 }
 
-func DeduceValuesAllTiles(m Mainboard) {
+func FillComplete(m Mainboard) (Mainboard, error) {
+	if err := DeduceValuesAllTiles(&m); err != nil {
+		// fmt.Printf("DeduceValuesAllTiles for mainboard-%d gives error: %v\n", m.nested, err.Error())
+		return Mainboard{}, err
+	}
+
+	if m.NrGroups > 1 {
+		// fmt.Printf("Mainboard-%d contains nrgroups: %d\n", m.nested, m.NrGroups)
+
+		var tileWithLeastPossibilities *Tile = nil
+		// fmt.Println("Finding tile with least possibilities")
+		for y := range m.MaxY + 1 {
+			for x := range m.MaxX + 1 {
+				tile := m.Tiles[image.Pt(x, y)]
+				// fmt.Printf("tile at %s with char %s has %d possible-chars\n", tile.Location.String(), tile.Char, len(tile.PossibleChars))
+				if tile.IsUnknown() && (tileWithLeastPossibilities == nil || len(tileWithLeastPossibilities.PossibleChars) > len(tile.PossibleChars)) {
+					// fmt.Println("This tile has the least possibilities for now")
+					tileWithLeastPossibilities = tile
+				}
+			}
+		}
+
+		// fmt.Printf("Start guessing with tile at location: %s\n", tileWithLeastPossibilities.Location.String())
+		var snapshot Mainboard
+		for _, possibleChar := range tileWithLeastPossibilities.PossibleChars {
+			snapshot = m.DeepCopy()
+			fmt.Printf("possibleChar for tile at %s: %s; trying in mainboard-%d\n", tileWithLeastPossibilities.Location.String(), possibleChar, snapshot.nested)
+			if err := snapshot.SetTileChar(tileWithLeastPossibilities.Location, possibleChar); err == nil {
+				upRightDownLeft := []image.Point{
+					image.Pt(0, -1),
+					image.Pt(1, 0),
+					image.Pt(0, 1),
+					image.Pt(-1, 0),
+				}
+
+				var isValid bool = true
+				for _, vector := range upRightDownLeft {
+					if nextTile, ok := snapshot.Tiles[tileWithLeastPossibilities.Location.Add(vector)]; ok {
+						if err := nextTile.FindPossibleChars(); err != nil {
+							// fmt.Printf("nextTile at %s has no PossibleChars left; error: %v\n", nextTile.Location.String(), err.Error())
+							isValid = false
+						}
+					}
+				}
+				if isValid {
+					if filledMainboard, err := FillComplete(snapshot); err == nil {
+						return filledMainboard, nil
+					}
+				}
+				// } else {
+				// fmt.Printf("Tile at %s can't contain %s; err.Error(): %v\n", tileWithLeastPossibilities.Location.String(), possibleChar, err.Error())
+			}
+		}
+
+		return Mainboard{}, fmt.Errorf("Tile-possible value all lead to invalid boards")
+	}
+
+	return m, nil
+}
+
+func DeduceValuesAllTiles(m *Mainboard) error {
 	var isUpdated bool = true
 
 	for isUpdated {
 		isUpdated = false
 
 		for _, tile := range m.Tiles {
-			isTileUpdated, _ := tile.DeductValue(m)
+			isTileUpdated, err := tile.DeductValue(m)
+			if err != nil {
+				return err
+			}
 			if isTileUpdated {
 				isUpdated = true
 			}
 		}
 	}
+
+	return nil
 }
 
 func ParseInput(lines []string) Mainboard {
 	var mainboard Mainboard = Mainboard{
-		Tiles: make(map[image.Point]*Tile),
-		MaxX:  len(lines[0]) - 1,
-		MaxY:  len(lines) - 1,
+		nested: 1,
+		Tiles:  make(map[image.Point]*Tile),
+		MaxX:   len(lines[0]) - 1,
+		MaxY:   len(lines) - 1,
 	}
 
 	// Initialize the mainboard with empty tiles
@@ -297,9 +436,12 @@ func intersect(s1 []string, s2 []string) []string {
 func solve(filePath string) {
 	lines := utils.ReadFileAsLines(filePath)
 	mainboard := ParseInput(lines)
-	DeduceValuesAllTiles(mainboard)
+	DeduceValuesAllTiles(&mainboard)
+
+	filledMainboard, _ := FillComplete(mainboard)
 
 	fmt.Printf("mainboard.PrintTimeMs(): %v\n", mainboard.PrintTimeMs())
+	fmt.Printf("filledMainboard.PrintTimeMs(): %v\n", filledMainboard.PrintTimeMs())
 }
 
 func init() {
